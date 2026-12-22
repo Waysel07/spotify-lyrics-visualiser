@@ -1,0 +1,15 @@
+# local settings (your Client ID)
+config.js
+
+node_modules/
+
+# tooling and screenshot scratch
+.impeccable/
+shots/
+screenshots/
+spotify-lyrics-visualiser-shots*/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini

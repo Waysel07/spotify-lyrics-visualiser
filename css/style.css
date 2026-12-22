@@ -1,0 +1,523 @@
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('../fonts/instrumentserif-latin.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('../fonts/instrumentserif-latin-ext.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  src: url('../fonts/instrumentserif-italic-latin.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  font-style: italic;
+  src: url('../fonts/instrumentserif-italic-latin-ext.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'TikTok Sans';
+  src: url('../fonts/tiktoksans-latin.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'TikTok Sans';
+  src: url('../fonts/tiktoksans-latin-ext.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* Album colours, overwritten by main.js. */
+  --accent: rgb(238 112 84);
+  --tint: rgb(36 26 24);
+  --m1: rgb(170 72 52);
+  --m2: rgb(52 70 120);
+  --m3: rgb(150 108 46);
+  --m4: rgb(92 56 90);
+
+  --serif: 'Instrument Serif', 'Times New Roman', serif;
+  --sans: 'TikTok Sans', system-ui, sans-serif;
+  --ivory: #f4f1ea;
+  --ink: #f4f1ea;
+  --ink-soft: rgb(244 241 234 / .58);
+  --settle: cubic-bezier(.16, 1, .3, 1);
+  --spring: cubic-bezier(.25, 1, .5, 1);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+html, body { height: 100%; overflow: hidden; background: #0a0a0c; }
+body { color: var(--ink); font: 400 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+body.idle { cursor: none; }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.boot-error { position: fixed; inset: auto 8vw 45vh 8vw; z-index: 50; text-align: center; font-size: 1.1rem; }
+
+/* ------------------------------------------------------------ layers
+   backdrop (art, mesh) < lyrics < vignette + grain < controls.
+   Grain and vignette sit above the words so both share one image plane. */
+
+#backdrop, #stage, #vignette { position: fixed; inset: 0; pointer-events: none; }
+#backdrop { z-index: 0; overflow: hidden; background: #0a0a0c; }
+#stage { z-index: 1; overflow: hidden; }
+#vignette { z-index: 2; }
+#grain {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* One tile larger than the screen, so any shift still covers it. */
+  width: calc(100% + 256px);
+  height: calc(100% + 256px);
+  z-index: 2;
+  pointer-events: none;
+  background-repeat: repeat;
+  will-change: transform;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.15);
+  transition: opacity 1.2s ease;
+}
+.art.shown { opacity: 1; }
+.mesh, .scrim { position: absolute; inset: 0; }
+.mesh { display: none; }
+
+.camera { position: absolute; inset: 0; transform-origin: 50% 52%; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+
+/* ------------------------------------------------------------ A: editorial grain */
+
+[data-preset='editorial'] {
+  --display: 400 clamp(2.3rem, min(5.4vw, 10vh), 5.6rem)/1.08 var(--serif);
+  --display-case: lowercase;
+  --display-tracking: -.012em;
+}
+[data-preset='editorial'] #backdrop { background: radial-gradient(ellipse 90% 80% at 50% 58%, var(--tint), #0a0a0c 75%); }
+[data-preset='editorial'] .art { filter: brightness(.32) saturate(.55) blur(28px); }
+[data-preset='editorial'] #vignette { background: radial-gradient(circle, transparent 45%, rgb(0 0 0 / .65) 100%); }
+[data-preset='editorial'] #grain { opacity: .5; mix-blend-mode: overlay; }
+
+/* ------------------------------------------------------------ B: album glass */
+
+[data-preset='glass'] {
+  --display: 700 clamp(1.7rem, min(3.4vw, 6.2vh), 3.2rem)/1.2 var(--sans);
+  --display-case: none;
+  --display-tracking: -.02em;
+}
+[data-preset='glass'] #backdrop { background: #101014; }
+[data-preset='glass'] .art { filter: blur(60px) saturate(1.8) brightness(.85); transform: scale(1.3); }
+[data-preset='glass'] .mesh { display: block; opacity: .75; }
+[data-preset='glass'] .scrim { background: rgb(0 0 0 / .34); }
+[data-preset='glass'] #vignette { background: linear-gradient(rgb(0 0 0 / .18), transparent 30%, transparent 62%, rgb(0 0 0 / .4)); }
+[data-preset='glass'] #grain { opacity: .035; }
+
+.mesh i {
+  position: absolute;
+  width: 85vmax;
+  height: 85vmax;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--c), transparent);
+  animation: drift 18s ease-in-out infinite alternate;
+}
+.mesh i:nth-child(1) { --c: var(--m1); left: -30vmax; top: -35vmax; }
+.mesh i:nth-child(2) { --c: var(--m2); right: -30vmax; top: -20vmax; animation-duration: 23s; animation-delay: -6s; }
+.mesh i:nth-child(3) { --c: var(--m3); left: -15vmax; bottom: -45vmax; animation-duration: 21s; animation-delay: -11s; }
+.mesh i:nth-child(4) { --c: var(--m4); right: -35vmax; bottom: -40vmax; animation-duration: 27s; animation-delay: -3s; }
+@keyframes drift {
+  33% { transform: translate(9vmax, 6vmax) scale(1.08); }
+  66% { transform: translate(-5vmax, 10vmax) scale(.94); }
+  100% { transform: translate(6vmax, -7vmax) scale(1.04); }
+}
+
+/* ------------------------------------------------------------ C: kinetic black */
+
+[data-preset='kinetic'] {
+  --display: 750 clamp(2.4rem, min(6.4vw, 12vh), 7rem)/1.02 var(--sans);
+  --display-case: lowercase;
+  --display-tracking: -.035em;
+}
+[data-preset='kinetic'] #backdrop { background: #000; }
+[data-preset='kinetic'] .art { display: none; }
+[data-preset='kinetic'] #vignette { background: radial-gradient(circle, transparent 55%, rgb(0 0 0 / .45) 100%); }
+[data-preset='kinetic'] #grain { opacity: .05; }
+
+/* ------------------------------------------------------------ one line at a time (A, C) */
+
+.slot {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 9vw;
+}
+[data-preset='editorial'] .slot { padding-top: 7vh; }
+
+.line {
+  font: var(--display);
+  letter-spacing: var(--display-tracking);
+  text-transform: var(--display-case);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.slot .line { text-align: center; transform-origin: 50% 50%; }
+
+.w { display: inline-block; white-space: nowrap; }
+.w.breakable { display: inline; white-space: normal; }
+.slot .w { opacity: 0; }
+.slot .w.on { opacity: 1; }
+
+[data-preset='editorial'] .slot .line { font-size: clamp(2.4rem, min(5.9vw, 10.5vh), 6rem); max-width: 14em; color: var(--ivory); text-shadow: 0 2px 14px rgb(0 0 0 / .55); }
+[data-preset='editorial'] .slot .line.short { font-size: clamp(3rem, min(7.4vw, 13vh), 7.4rem); }
+[data-preset='editorial'] .slot .line.long { font-size: clamp(2rem, min(4.4vw, 8vh), 4.4rem); max-width: 17em; }
+[data-preset='editorial'] .slot .line.very-long { font-size: clamp(1.7rem, min(3.4vw, 6.4vh), 3.4rem); max-width: 20em; }
+/* The focal word: italic, a size up, and a faint warm bloom. */
+[data-preset='editorial'] .w.focal {
+  font-style: italic;
+  font-size: 1.2em;
+  line-height: .9;
+  text-shadow: 0 0 18px rgb(255 250 240 / .25), 0 2px 14px rgb(0 0 0 / .55);
+}
+
+[data-preset='kinetic'] .slot .line { max-width: 10em; color: #fff; }
+[data-preset='kinetic'] .slot .line.short { font-size: clamp(3rem, min(9vw, 16vh), 9.5rem); }
+[data-preset='kinetic'] .slot .line.long { font-size: clamp(2rem, min(5vw, 9vh), 5.2rem); max-width: 12em; }
+[data-preset='kinetic'] .slot .line.very-long { font-size: clamp(1.7rem, min(3.8vw, 7vh), 4rem); max-width: 15em; }
+/* The focal word: album accent with a tight and a wide white bloom. */
+[data-preset='kinetic'] .w.focal {
+  color: var(--accent);
+  text-shadow: 0 0 8px rgb(255 255 255 / .2), 0 0 36px rgb(255 255 255 / .08);
+}
+
+/* Instrumental breaks */
+.dots { display: flex; gap: .5em; justify-content: center; font-size: clamp(1.2rem, 2.4vw, 2rem); color: var(--ink); }
+.dot {
+  width: .3em;
+  height: .3em;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: calc(.2 + .8 * var(--fill, 0));
+  transform: scale(calc(.8 + .2 * var(--fill, 0)));
+}
+[data-preset='kinetic'] .dots { color: #fff; }
+
+/* ------------------------------------------------------------ scrolling column (B) */
+
+.column {
+  position: relative;
+  max-width: calc(46rem + 16vw);
+  padding: 0 8vw;
+  transition: transform .7s var(--spring);
+  will-change: transform;
+}
+.row {
+  padding: .3em 0;
+  font: var(--display);
+  color: #fff;
+  transform-origin: 0 50%;
+  transition: opacity .5s var(--spring), filter .5s var(--spring), transform .5s var(--spring);
+}
+.row .line { font: inherit; }
+.row.gap { padding: .55em 0; }
+.row.gap:not(.active) { opacity: 0; }
+.row .dots { justify-content: flex-start; font-size: .7em; }
+
+.row[data-d='far'] { opacity: 0; transform: scale(.96); }
+.row[data-d='-4'] { opacity: .06; filter: blur(3px); transform: scale(.96); }
+.row[data-d='-3'] { opacity: .12; filter: blur(2.5px); transform: scale(.96); }
+.row[data-d='-2'] { opacity: .2; filter: blur(2px); transform: scale(.96); }
+.row[data-d='-1'] { opacity: .28; filter: blur(1.5px); transform: scale(.96); }
+.row[data-d='0'] { opacity: 1; }
+.row[data-d='1'] { opacity: .46; filter: blur(2.5px); transform: scale(.96); }
+.row[data-d='2'] { opacity: .36; filter: blur(3.5px); transform: scale(.96); }
+.row[data-d='3'] { opacity: .26; filter: blur(4.5px); transform: scale(.96); }
+.row[data-d='4'] { opacity: .18; filter: blur(5px); transform: scale(.96); }
+.row[data-d='5'] { opacity: .1; filter: blur(5px); transform: scale(.96); }
+.row[data-d='6'] { opacity: .04; filter: blur(5px); transform: scale(.96); }
+
+/* Karaoke fill: each word sweeps from dim to white while it's sung, and lifts a little. */
+.row.active .w { color: rgb(255 255 255 / .36); transition: transform .45s var(--spring); }
+.row.active .w.sung { color: #fff; }
+.row.active .w.singing {
+  color: transparent;
+  background: linear-gradient(90deg, #fff 40%, rgb(255 255 255 / .36) 60%) no-repeat;
+  background-size: 250% 100%;
+  background-position-x: calc((1 - var(--fill, 0)) * 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  transform: translateY(-.04em);
+  filter: drop-shadow(0 0 .3em rgb(255 255 255 / .3));
+}
+
+/* ------------------------------------------------------------ plain lyrics, messages */
+
+.plain-mask {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(transparent 6%, #000 36%, #000 64%, transparent 92%);
+  mask-image: linear-gradient(transparent 6%, #000 36%, #000 64%, transparent 92%);
+}
+.plain {
+  position: absolute;
+  top: 50%;
+  left: 9vw;
+  right: 9vw;
+  font: var(--display);
+  font-size: clamp(1.5rem, min(3vw, 5.4vh), 3rem);
+  letter-spacing: var(--display-tracking);
+  text-transform: var(--display-case);
+  line-height: 1.45;
+  text-align: center;
+  text-wrap: balance;
+  will-change: transform;
+}
+.plain p { min-height: .8em; }
+[data-preset='glass'] .plain { text-align: start; left: 8vw; }
+
+.message {
+  position: absolute;
+  top: 50%;
+  left: 9vw;
+  right: 9vw;
+  transform: translateY(-50%);
+  text-align: center;
+  animation: appear .8s ease both;
+}
+.message h1 {
+  font: var(--display);
+  letter-spacing: var(--display-tracking);
+  text-transform: var(--display-case);
+  text-wrap: balance;
+}
+[data-preset='glass'] .message { text-align: start; left: 8vw; }
+.message p { margin-top: 1rem; font: 400 clamp(.95rem, 1.4vw, 1.1rem)/1.5 var(--sans); color: var(--ink-soft); }
+.message .text-button { margin-top: 1.2rem; font-size: .95rem; color: var(--ink); text-decoration: underline; }
+@keyframes appear { from { opacity: 0; } }
+
+/* ------------------------------------------------------------ controls */
+
+.chrome { position: fixed; z-index: 3; transition: opacity .6s ease, visibility .6s; }
+body.idle .chrome:not(.sticky) { opacity: 0; visibility: hidden; }
+
+button, input { font: inherit; color: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 1px solid var(--ink); outline-offset: 4px; }
+
+.text-button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: .2rem 0;
+  font: 500 .8125rem/1.3 var(--sans);
+  letter-spacing: .01em;
+  color: var(--ink-soft);
+  text-transform: lowercase;
+  text-underline-offset: .32em;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+  transition: color .2s;
+}
+.text-button:hover, .text-button[aria-pressed='true'] { color: var(--ink); text-decoration-line: underline; }
+
+.toolbar {
+  top: max(1.1rem, env(safe-area-inset-top));
+  right: max(1.5rem, env(safe-area-inset-right));
+  display: flex;
+  gap: 1.4rem;
+}
+.status {
+  top: max(1.3rem, env(safe-area-inset-top));
+  left: max(1.5rem, env(safe-area-inset-left));
+  max-width: min(30rem, calc(100vw - 24rem));
+  font-size: .8125rem;
+  color: var(--ink-soft);
+}
+
+/* Now playing: written in each preset's own voice. */
+.hud {
+  bottom: max(1.4rem, env(safe-area-inset-bottom));
+  left: max(1.5rem, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  width: min(22rem, calc(100vw - 3rem));
+  font-size: .8125rem;
+}
+.hud img:not([src]) { visibility: hidden; }
+.hud img { display: none; width: 52px; height: 52px; flex: none; border-radius: 6px; object-fit: cover; background: rgb(255 255 255 / .06); }
+.hud-text { min-width: 0; flex: 1; }
+.hud-names { display: flex; gap: .5em; align-items: baseline; min-width: 0; }
+#hud-title, #hud-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#hud-title { flex: 0 1 auto; text-decoration: none; }
+#hud-title[href]:hover { text-decoration: underline; }
+#hud-artist { flex: 0 1 auto; color: var(--ink-soft); }
+.progress { padding: .45rem 0 .3rem; }
+.progress.seekable { cursor: pointer; }
+.progress-track { height: 1px; background: rgb(255 255 255 / .18); overflow: hidden; }
+.progress-fill { height: 100%; background: var(--ink); transform-origin: 0 50%; transform: scaleX(0); }
+.times { display: flex; justify-content: space-between; align-items: center; font-size: .72rem; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.times .text-button { font-size: .72rem; }
+
+[data-preset='editorial'] .hud { left: 50%; transform: translateX(-50%); text-align: center; }
+[data-preset='editorial'] .hud-names { justify-content: center; font: italic 400 1.05rem/1.2 var(--serif); text-transform: lowercase; }
+[data-preset='editorial'] #hud-artist::before { content: '— '; }
+
+[data-preset='glass'] .hud img { display: block; }
+[data-preset='glass'] .hud-names { flex-direction: column; gap: 0; align-items: stretch; }
+[data-preset='glass'] #hud-title { font-weight: 650; font-size: .9rem; }
+[data-preset='glass'] .progress-track { height: 2px; border-radius: 1px; }
+
+/* Kinetic keeps a song card on screen: cover, title, artist. It stays when the controls fade; progress
+   and play hang below it, out of the flow, so the card never moves. */
+body.idle[data-preset='kinetic'] #hud { opacity: 1; visibility: visible; }
+[data-preset='kinetic'] .hud { left: max(2.5rem, env(safe-area-inset-left)); bottom: max(3.25rem, env(safe-area-inset-bottom)); gap: 1rem; }
+[data-preset='kinetic'] .hud img { display: block; width: 72px; height: 72px; border-radius: 5px; outline: 1px solid rgb(255 255 255 / .08); outline-offset: -1px; }
+[data-preset='kinetic'] .hud img:not([src]) { display: none; }
+[data-preset='kinetic'] .hud-names { flex-direction: column; align-items: flex-start; gap: .1rem; }
+[data-preset='kinetic'] #hud-title, [data-preset='kinetic'] #hud-artist { flex: none; max-width: 100%; }
+[data-preset='kinetic'] #hud-title { font-weight: 750; font-size: 1.15rem; line-height: 1.3; letter-spacing: -.02em; color: #fff; }
+[data-preset='kinetic'] #hud-artist { font-weight: 500; font-size: .9rem; line-height: 1.3; }
+[data-preset='kinetic'] .progress, [data-preset='kinetic'] .times { position: absolute; left: 0; right: 0; transition: opacity .6s ease, visibility .6s; }
+[data-preset='kinetic'] .progress { top: 100%; padding: .55rem 0 .25rem; }
+[data-preset='kinetic'] .times { top: calc(100% + .85rem); }
+body.idle[data-preset='kinetic'] .progress, body.idle[data-preset='kinetic'] .times { opacity: 0; visibility: hidden; }
+/* Unsynced lyrics scroll the whole height: fade them out above the card. */
+[data-preset='kinetic'] .plain-mask {
+  -webkit-mask-image: linear-gradient(transparent 6%, #000 36%, #000 62%, transparent 80%);
+  mask-image: linear-gradient(transparent 6%, #000 36%, #000 62%, transparent 80%);
+}
+
+/* ------------------------------------------------------------ panels */
+
+dialog {
+  margin: 0 0 0 auto;
+  width: min(24rem, 100vw);
+  height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem 1.75rem 2rem;
+  border: 0;
+  border-left: 1px solid rgb(255 255 255 / .08);
+  background: #0e0e10;
+  color: var(--ink);
+}
+dialog[open] { animation: slide .35s var(--settle); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+@keyframes slide { from { transform: translateX(2rem); opacity: 0; } }
+
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .5rem; }
+h2 { font: italic 400 2rem/1.1 var(--serif); text-transform: lowercase; }
+h3 { font: 600 .72rem/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: .9rem; }
+dialog section { padding: 1.3rem 0; }
+dialog section + section { border-top: 1px solid rgb(255 255 255 / .08); }
+label { display: block; color: var(--ink-soft); }
+.hint { margin: .6rem 0; font-size: .82rem; color: var(--ink-soft); }
+.row-buttons { display: flex; gap: 1.4rem; margin-top: .6rem; }
+
+/* Preset picker: each name set in its own preset's type. */
+.presets { display: grid; gap: .35rem; border: 0; }
+.presets label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .3rem 0;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.presets input { position: absolute; opacity: 0; pointer-events: none; }
+.presets input:checked + span { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.presets input:focus-visible + span { outline: 1px solid var(--ink); outline-offset: 4px; }
+.presets kbd { font: 500 .72rem/1 var(--sans); color: var(--ink-soft); }
+.preset-editorial { font: italic 400 1.6rem/1.1 var(--serif); }
+.preset-glass { font: 700 1.15rem/1.3 var(--sans); letter-spacing: -.02em; }
+.preset-kinetic { font: 800 1.15rem/1.3 var(--sans); letter-spacing: -.04em; }
+
+input[type='range'] { width: 100%; margin-top: .5rem; accent-color: var(--ivory); }
+input[type='search'], input[type='text'] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / .25);
+  background: none;
+  padding: .45rem 0;
+  font-size: 1rem;
+}
+input[type='search']:focus-visible, input[type='text']:focus-visible { outline: 0; border-bottom-color: var(--ink); }
+.search-row { display: flex; gap: 1rem; align-items: baseline; }
+
+.keys { display: grid; grid-template-columns: auto 1fr; gap: .3rem 1.2rem; font-size: .85rem; }
+.keys dt { font-weight: 600; }
+.keys dd { color: var(--ink-soft); }
+
+#search-results { list-style: none; margin: .5rem 0 1rem; }
+#search-results button {
+  display: block;
+  width: 100%;
+  padding: .55rem 0;
+  border: 0;
+  border-bottom: 1px solid rgb(255 255 255 / .06);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+#search-results button:hover strong { text-decoration: underline; text-decoration-thickness: 1px; }
+#search-results strong { display: block; font-weight: 600; }
+#search-results span { font-size: .8rem; color: var(--ink-soft); }
+
+@media (max-width: 700px) {
+  .slot { padding: 0 7vw; }
+  [data-preset='editorial'] .slot .line { font-size: clamp(2.4rem, 11.5vw, 3.6rem); }
+  [data-preset='editorial'] .slot .line.short { font-size: clamp(3rem, 15vw, 4.6rem); }
+  [data-preset='editorial'] .slot .line.long { font-size: clamp(2rem, 9.4vw, 3rem); }
+  [data-preset='editorial'] .slot .line.very-long { font-size: clamp(1.7rem, 7.6vw, 2.4rem); }
+  [data-preset='kinetic'] .slot .line { font-size: clamp(2.2rem, 11vw, 3.4rem); max-width: 8em; }
+  [data-preset='kinetic'] .slot .line.short { font-size: clamp(2.8rem, 15vw, 4.4rem); }
+  [data-preset='kinetic'] .slot .line.long { font-size: clamp(1.9rem, 9vw, 2.8rem); max-width: 9em; }
+  [data-preset='glass'] { --display: 700 clamp(1.5rem, 7vw, 2rem)/1.22 var(--sans); }
+  .column { padding: 0 7vw; }
+  .toolbar { left: 1.5rem; justify-content: flex-end; flex-wrap: wrap; gap: 1.1rem; }
+  .status { top: auto; bottom: 6.5rem; max-width: calc(100vw - 3rem); }
+  [data-preset='kinetic'] .hud { left: max(1.5rem, env(safe-area-inset-left)); gap: .8rem; }
+  [data-preset='kinetic'] .hud img { width: 56px; height: 56px; border-radius: 4px; }
+  [data-preset='kinetic'] #hud-title { font-size: 1.02rem; }
+  [data-preset='kinetic'] #hud-artist { font-size: .84rem; }
+  [data-preset='kinetic'] .status { bottom: 8.5rem; }
+}
+
+/* Phones on their side: a smaller card leaves the lyrics their room. */
+@media (max-height: 500px) {
+  [data-preset='kinetic'] .hud { bottom: max(3rem, env(safe-area-inset-bottom)); }
+  [data-preset='kinetic'] .hud img { width: 48px; height: 48px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .column, .row, .row.active .w { transition: opacity .3s ease; }
+  .row.active .w.singing { transform: none; }
+  .mesh i { animation: none; }
+  .art { transition: none; }
+  dialog[open] { animation: none; }
+}

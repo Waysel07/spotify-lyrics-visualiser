@@ -1,0 +1,11 @@
+{
+  "name": "spotify-lyrics-visualiser",
+  "description": "Full-screen synced lyrics for whatever Spotify is playing, in the browser.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000 --bind 127.0.0.1",
+    "test": "node --test tests/unit.test.js"
+  }
+}

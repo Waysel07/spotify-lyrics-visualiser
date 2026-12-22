@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://*.scdn.co https://*.spotifycdn.com; connect-src https://accounts.spotify.com https://api.spotify.com https://lrclib.net; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Lyrics Visualiser</title>
+  <meta name="description" content="Full-screen, synced lyrics for whatever Spotify is playing. Runs in the browser, with a demo mode that needs no account.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0a0c'/%3E%3Cpath d='M8 12h16M8 18h11M8 24h14' stroke='%23f4f1ea' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/instrumentserif-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/tiktoksans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/filecheck.js"></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body data-preset="editorial">
+  <div id="backdrop" aria-hidden="true">
+    <div class="mesh"><i></i><i></i><i></i><i></i></div>
+    <div class="scrim"></div>
+  </div>
+
+  <main id="stage" aria-label="Lyrics"></main>
+  <p id="announcer" class="sr-only" aria-live="polite"></p>
+
+  <div id="vignette" aria-hidden="true"></div>
+  <div id="grain" aria-hidden="true"></div>
+
+  <header class="chrome toolbar">
+    <button type="button" class="text-button" id="btn-demo" aria-pressed="false" title="Demo mode (D)">demo</button>
+    <button type="button" class="text-button" id="btn-search" title="Search a song (/)">search</button>
+    <button type="button" class="text-button" id="btn-full" title="Fullscreen (F)">fullscreen</button>
+    <button type="button" class="text-button" id="btn-settings" title="Settings (S)">settings</button>
+  </header>
+
+  <p class="chrome status" id="status" role="status"></p>
+
+  <section class="chrome hud" id="hud" aria-label="Now playing" hidden>
+    <img id="hud-art" alt="" width="52" height="52">
+    <div class="hud-text">
+      <div class="hud-names">
+        <a id="hud-title" target="_blank" rel="noopener noreferrer"></a>
+        <span id="hud-artist"></span>
+      </div>
+      <div class="progress" id="hud-progress" role="progressbar" aria-label="Song position" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-track"><div class="progress-fill" id="hud-fill"></div></div>
+      </div>
+      <div class="times"><span id="hud-now">0:00</span><button type="button" class="text-button" id="hud-play" hidden>pause</button><span id="hud-end">0:00</span></div>
+    </div>
+  </section>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="panel-head">
+      <h2 id="settings-title">settings</h2>
+      <button type="button" class="text-button" data-close>close</button>
+    </div>
+
+    <section>
+      <h3 id="style-title">Style</h3>
+      <fieldset class="presets" aria-labelledby="style-title">
+        <label><input type="radio" name="preset" value="editorial"><span class="preset-editorial">editorial grain</span><kbd>1</kbd></label>
+        <label><input type="radio" name="preset" value="glass"><span class="preset-glass">Album glass</span><kbd>2</kbd></label>
+        <label><input type="radio" name="preset" value="kinetic"><span class="preset-kinetic">kinetic black</span><kbd>3</kbd></label>
+      </fieldset>
+    </section>
+
+    <section>
+      <h3>Spotify</h3>
+      <p id="conn-state" class="hint"></p>
+      <div id="client-id-field" hidden>
+        <label for="client-id">Client ID</label>
+        <input id="client-id" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <p class="hint">From your app at <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener noreferrer">developer.spotify.com</a>. Add <code id="redirect-uri"></code> as its redirect URI.</p>
+      </div>
+      <div class="row-buttons">
+        <button type="button" class="text-button" id="btn-connect">connect spotify</button>
+        <button type="button" class="text-button" id="btn-disconnect" hidden>disconnect</button>
+      </div>
+    </section>
+
+    <section>
+      <h3>Timing</h3>
+      <label for="offset">offset <output id="offset-value" for="offset">0.00 s</output></label>
+      <input id="offset" type="range" min="-2" max="2" step="0.05" value="0">
+      <p class="hint">Right if the words lag behind the music, left if they run ahead. Keys − and +.</p>
+      <button type="button" class="text-button" id="btn-offset-reset">reset</button>
+    </section>
+
+    <section>
+      <h3>Keys</h3>
+      <dl class="keys">
+        <dt>1 2 3</dt><dd>Style</dd>
+        <dt>F</dt><dd>Fullscreen</dd>
+        <dt>S</dt><dd>Settings</dd>
+        <dt>D</dt><dd>Demo on or off</dd>
+        <dt>/</dt><dd>Search a song</dd>
+        <dt>Space</dt><dd>Pause or play (demo)</dd>
+        <dt>← →</dt><dd>Skip 5 seconds (demo)</dd>
+      </dl>
+    </section>
+  </dialog>
+
+  <dialog id="search" aria-labelledby="search-title">
+    <div class="panel-head">
+      <h2 id="search-title">search</h2>
+      <button type="button" class="text-button" data-close>close</button>
+    </div>
+    <p class="hint">Plays a song's lyrics from LRCLIB on a silent clock.</p>
+    <form id="search-form" class="search-row" novalidate>
+      <input id="search-q" type="search" autocomplete="off" placeholder="title and artist" aria-label="Song title and artist">
+      <button type="submit" class="text-button">search</button>
+    </form>
+    <p id="search-status" class="hint" role="status"></p>
+    <ul id="search-results"></ul>
+    <button type="button" class="text-button" id="btn-builtin">play the built-in demo song</button>
+  </dialog>
+
+  <noscript><p class="boot-error">This visualiser needs JavaScript.</p></noscript>
+</body>
+</html>
